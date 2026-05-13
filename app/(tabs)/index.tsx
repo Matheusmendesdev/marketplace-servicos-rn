@@ -1,98 +1,156 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  SafeAreaView,
+  Alert,
+  RefreshControl,
+} from 'react-native';
+import { useServicesViewModel } from '@/src/viewmodels';
+import { ServiceCard, Button } from '@/src/components';
+import { colors, spacing } from '@/src/theme/colors';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function ServicesScreen() {
+  const { services, loading, error, toggleServiceStatus, deleteService, clearError } =
+    useServicesViewModel();
+  const [refreshing, setRefreshing] = useState(false);
 
-export default function HomeScreen() {
+  const handleToggleStatus = async (serviceId: string) => {
+    await toggleServiceStatus(serviceId);
+  };
+
+  const handleDeleteService = (serviceId: string, title: string) => {
+    Alert.alert(
+      'Deletar Serviço',
+      `Tem certeza que deseja deletar "${title}"?`,
+      [
+        { text: 'Cancelar', onPress: () => {}, style: 'cancel' },
+        {
+          text: 'Deletar',
+          onPress: () => deleteService(serviceId),
+          style: 'destructive',
+        },
+      ]
+    );
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    setRefreshing(false);
+  };
+
+  const handleAddService = () => {
+    Alert.alert('Novo Serviço', 'Funcionalidade em desenvolvimento');
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView style={styles.container}>
+      {error && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <FlatList
+        data={services}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => (
+          <ServiceCard
+            service={item}
+            onToggleStatus={() => handleToggleStatus(item.id)}
+            onDelete={() => handleDeleteService(item.id, item.title)}
+          />
+        )}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.title}>Meus Serviços</Text>
+            <Text style={styles.subtitle}>{services.length} serviço(s) cadastrado(s)</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>Nenhum serviço cadastrado</Text>
+            <Button
+              title="+ Adicionar Serviço"
+              onPress={handleAddService}
+              variant="primary"
+              style={styles.addButton}
+            />
+          </View>
+        }
+        ListFooterComponent={
+          services.length > 0 ? (
+            <View style={styles.footer}>
+              <Button
+                title="+ Adicionar Novo Serviço"
+                onPress={handleAddService}
+                variant="secondary"
+                style={styles.footerButton}
+              />
+            </View>
+          ) : null
+        }
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+        }
+        scrollEnabled={true}
+        showsVerticalScrollIndicator={false}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  errorBanner: {
+    backgroundColor: colors.error,
+    padding: spacing.md,
+  },
+  errorText: {
+    color: colors.background,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  listContent: {
+    padding: spacing.md,
+  },
+  header: {
+    marginBottom: spacing.lg,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.primary,
+    marginBottom: spacing.sm,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: colors.foregroundSecondary,
+  },
+  emptyContainer: {
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    paddingVertical: spacing.xl,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  emptyText: {
+    fontSize: 16,
+    color: colors.foregroundSecondary,
+    marginBottom: spacing.md,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  addButton: {
+    marginTop: spacing.md,
+  },
+  footer: {
+    paddingVertical: spacing.lg,
+  },
+  footerButton: {
+    marginBottom: spacing.md,
   },
 });
